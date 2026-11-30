@@ -8,6 +8,7 @@ import trajectory
 import triangulate
 import image_process
 import os
+import aim_weapon
 
 CAL_IMAGE_NUM = 15
 THROW_SPEED_THRESHOLD = 170.0  # cm/s
@@ -79,6 +80,8 @@ def process_stereo_video(left_cap, right_cap):
     future_points = []
     left_images = []
     right_images = []
+    left_images = []
+    right_images = []
 
     while True:
         left_ret, left_frame, right_ret, right_frame = capture.read_stereo_frames(
@@ -89,6 +92,10 @@ def process_stereo_video(left_cap, right_cap):
         if not (left_ret and right_ret):
             break
 
+        left_x, left_y, left_img, left_rad = image_process.find_object_center(left_frame, "left_image", True)
+        right_x, right_y, right_img, right_rad = image_process.find_object_center(right_frame, "right_image", True)
+        left_point = (left_x, left_y)
+        right_point = (right_x, right_y)
         left_x, left_y, left_img, left_rad = image_process.find_object_center(left_frame, "left_image", True)
         right_x, right_y, right_img, right_rad = image_process.find_object_center(right_frame, "right_image", True)
         left_point = (left_x, left_y)
@@ -107,6 +114,9 @@ def process_stereo_video(left_cap, right_cap):
             left_images.append(left_img)
             right_images.append(right_img)
 
+            left_images.append(left_img)
+            right_images.append(right_img)
+
 
             if prev_point is None:
                 prev_point = center_point
@@ -121,6 +131,7 @@ def process_stereo_video(left_cap, right_cap):
                 if not in_flight:
                     if raw_speed >= THROW_SPEED_THRESHOLD:
                         print("IN FLIGHT!!")
+                        print("IN FLIGHT!!")
                         state = np.array([
                             center_point[0], center_point[1], center_point[2],
                             raw_vel[0], raw_vel[1], raw_vel[2],
@@ -134,30 +145,36 @@ def process_stereo_video(left_cap, right_cap):
                     center_points.append(center_point)
                     flight_frames += 1
 
-                    if flight_frames >= MIN_FLIGHT_FRAMES and not future_points:
+                    if flight_frames >= MIN_FLIGHT_FRAMES and not future_points and not future_points:
                         future_points = trajectory.predict_trajectory(
                             state, P, Q)
                         hit_index=trajectory.choose_hit_index(future_points,T_M,SHOOT_SPEED,dt)
                         if hit_index!=-1:
-                            return future_points[hit_index]
+                            aim_weapon.send_point_command(aim_weapon.TRANSLATION_VEC, future_points[hit_index], 0)
+                        
 
         count += 1
         if count == 600:
             break
 
-    left_cap.release()
-    right_cap.release()
+    
     cv2.destroyAllWindows()
+    aim_weapon.send_tick_command(0,0,0,0,0)
     trajectory.show_3d_graph(center_points, future_points)
 
-    return center_points, left_images,right_images
+    return center_points, left_images,right_images,future_points[4]
 
 
 left_cap = cv2.VideoCapture(1)
 right_cap = cv2.VideoCapture(2)
 # capture_and_calibrate_stereo(left_cap, right_cap)
-center_points, left_images, right_images = process_stereo_video(left_cap, right_cap)
+while True:
+    #aim_weapon.send_tick_command(0,0,0,1,20)
+    center_points, left_images, right_images , aim_point= process_stereo_video(left_cap, right_cap)
 
-save_as_images(left_images, "images_captured_left", "left")
-save_as_images(right_images, "images_captured_right", "right")
+    aim_weapon.send_tick_command(0,0,0,0,0)
+    save_as_images(left_images, "images_captured_left", "left")
+    save_as_images(right_images, "images_captured_right", "right")
 
+left_cap.release()
+right_cap.release()

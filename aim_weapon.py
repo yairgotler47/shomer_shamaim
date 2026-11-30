@@ -15,6 +15,7 @@ ser = serial.Serial('COM13', 115200, timeout=0.01)
 MIN_RAD_ROT = (np.pi*0)/100
 MAX_RAD_ROT = (np.pi*45)/100
 ZERO_TOP = 20
+TRANSLATION_VEC = [-10,-5,10]
 
 def send_tick_command(dir1, theta, dir2=0, phi=0, power_rifle=0):
     print("hi")
@@ -143,10 +144,14 @@ def main():
     #pt1 = pick_point_with_mouse(cam_r)
     #pt2 = pick_point_with_mouse()
     #to shoot tv = [-8,20,13]
-    translation_vec = [-13,-5.3,13]
+    translation_vec = TRANSLATION_VEC
     while True:
         send_tick_command(0,0,0,0,0)
-        to_shoot = int(input("enter one to make gun shoot: "))
+        to_shoot = input("enter one to make gun shoot: ")
+        if(to_shoot == '1'):
+            to_shoot = 1
+        else:
+            to_shoot = 0
         aim_at_clicked_point(cam_l, cam_r, mtx1, mtx2, dist1, dist2, R, T, translation_vec, to_shoot)
 
         chang = input("change: ")
