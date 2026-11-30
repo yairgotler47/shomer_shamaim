@@ -12,6 +12,8 @@ import os
 CAL_IMAGE_NUM = 15
 THROW_SPEED_THRESHOLD = 170.0  # cm/s
 MIN_FLIGHT_FRAMES = 6
+T_M=0.5
+SHOOT_SPEED=1000
 
 def save_as_images(images, folder="saved_frames", img_name = ""):
     for filename in os.listdir(folder):
@@ -135,6 +137,9 @@ def process_stereo_video(left_cap, right_cap):
                     if flight_frames >= MIN_FLIGHT_FRAMES and not future_points:
                         future_points = trajectory.predict_trajectory(
                             state, P, Q)
+                        hit_index=trajectory.choose_hit_index(future_points,T_M,SHOOT_SPEED,dt)
+                        if hit_index!=-1:
+                            return future_points[hit_index]
 
         count += 1
         if count == 600:

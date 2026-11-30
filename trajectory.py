@@ -92,3 +92,17 @@ def calc_rotation(point3d,translation_vec):
     lat=np.arctan(curr_point[1]/curr_point[2])
     pitch=np.arctan(curr_point[0]/curr_point[2])
     return lat,pitch
+
+def choose_hit_index(future_points,tm,v,dt):
+    buffer=0
+    lat_buff=0
+    k=0
+    while dt*k <= tm + buffer:
+        k+=1
+    for i in range(k,len(future_points)):
+        point = future_points[i]
+        lat = np.arctan(point[1]/point[2])
+        tf = point[0]/(v*np.cos(lat+lat_buff))
+        if tm + buffer + tf < dt*i:
+            return i
+    return -1
