@@ -100,6 +100,7 @@ def process_stereo_video(stereo_camera):
 
             state, P = trajectory.update(state, P, H, R, center_point)
             ball.update_state(state)
+            ball.update_pred_mtx(P)
             ball.flight_frames += 1
 
 
