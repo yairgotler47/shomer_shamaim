@@ -1,5 +1,12 @@
 import cv2
 import numpy as np
+import os
+
+PARAMS_FOLDER = "camera_params"
+
+
+def _to_gray(img):
+    return cv2.cvtColor(img, cv2.COLOR_BGR2GRAY) if img.ndim == 3 else img
 
 
 def calibrate_camera(images):
@@ -30,7 +37,7 @@ def calibrate_camera(images):
     for i in range(len(images)):
         cv2.imshow('img', images[i])
         cv2.waitKey(0)
-        gray = cv2.cvtColor(images[i], cv2.COLOR_BGR2GRAY)
+        gray = _to_gray(images[i])
 
         # find the checkerboard
         # ret, corners = cv2.findChessboardCorners(gray, (rows, columns), None)
@@ -62,13 +69,13 @@ def calibrate_camera(images):
     return mtx, dist, used_indexes
 
 
-def stereo_calibrate(mtx1,dist1,mtx2,dist2, left_cal_images, right_cal_images):
+def stereo_calibrate(mtx1, dist1, mtx2, dist2, left_cal_images, right_cal_images):
     # change this if stereo calibration not good.
     criteria = (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 100, 0.001)
 
     rows = 10  # number of checkerboard rows.
     columns = 7  # number of checkerboard columns.
-    world_scaling = 2.3 # change this to the real world square size. Or not.
+    world_scaling = 2.3  # change this to the real world square size. Or not.
 
     # coordinates of squares in the checkerboard world space
     objp = np.zeros((rows * columns, 3), np.float32)
@@ -90,8 +97,8 @@ def stereo_calibrate(mtx1,dist1,mtx2,dist2, left_cal_images, right_cal_images):
         cv2.imshow('img', frame1)
         cv2.imshow('img2', frame2)
         cv2.waitKey(0)
-        gray1 = cv2.cvtColor(frame1, cv2.COLOR_BGR2GRAY)
-        gray2 = cv2.cvtColor(frame2, cv2.COLOR_BGR2GRAY)
+        gray1 = _to_gray(frame1)
+        gray2 = _to_gray(frame2)
         c_ret1, corners1 = cv2.findChessboardCornersSB(
             gray1, (rows, columns), flags=cv2.CALIB_CB_EXHAUSTIVE | cv2.CALIB_CB_ACCURACY
         )
@@ -135,41 +142,24 @@ def stereo_calibrate(mtx1,dist1,mtx2,dist2, left_cal_images, right_cal_images):
     return R, T
 
 
-def write_mat(mat, filename):
-    with open(filename, "w") as file:
-        for row in mat:
-            for i in range(len(row)):
-                if i == len(row)-1:
-                    file.write(str(row[i])+"\n")
-                else:
-                    file.write(str(row[i]) + " ")
-    return
-
-
-def read_mat(filename):
-    mat = []
-    with open(filename, "r") as file:
-        lines = file.readlines()
-        for line in lines:
-            vals = [float(v) for v in line.strip().split()]
-            mat.append(vals)
-    return np.array(mat, dtype=np.float64)
-
-
 def write_params(mtx1, mtx2, dist1, dist2, r, t):
-    write_mat(mtx1, "mtx1.txt")
-    write_mat(dist1, "dist1.txt")
-    write_mat(mtx2, "mtx2.txt")
-    write_mat(dist2, "dist2.txt")
-    write_mat(r, "R.txt")
-    write_mat(t, "T.txt")
+    os.makedirs(PARAMS_FOLDER, exist_ok=True)
+    params = {
+        "mtx1.txt": mtx1,
+        "mtx2.txt": mtx2,
+        "dist1.txt": dist1,
+        "dist2.txt": dist2,
+        "R.txt": r,
+        "T.txt": t,
+    }
+    for filename, mat in params.items():
+        np.savetxt(os.path.join(PARAMS_FOLDER, filename), mat)
 
 
 def get_params():
-    mtx1 = read_mat("mtx1.txt")
-    dist1 = read_mat("dist1.txt")
-    mtx2 = read_mat("mtx2.txt")
-    dist2 = read_mat("dist2.txt")
-    r = read_mat("R.txt")
-    t = read_mat("T.txt")
-    return mtx1, mtx2, dist1, dist2, r, t
+    names = ("mtx1.txt", "mtx2.txt", "dist1.txt",
+             "dist2.txt", "R.txt", "T.txt")
+    return tuple(
+        np.loadtxt(os.path.join(PARAMS_FOLDER, name), dtype=np.float64)
+        for name in names
+    )

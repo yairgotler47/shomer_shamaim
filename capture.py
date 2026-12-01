@@ -1,5 +1,4 @@
 import cv2
-import Stereo_Camera
 
 def read_stereo_frames(cap_left, cap_right):
     grabbed_left = cap_left.grab()
