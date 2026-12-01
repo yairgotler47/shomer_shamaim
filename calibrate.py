@@ -62,7 +62,7 @@ def calibrate_camera(images):
     return mtx, dist, used_indexes
 
 
-def stereo_calibrate(mtx1, dist1, mtx2, dist2, left_cal_images, right_cal_images):
+def stereo_calibrate(mtx1,dist1,mtx2,dist2, left_cal_images, right_cal_images):
     # change this if stereo calibration not good.
     criteria = (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 100, 0.001)
 

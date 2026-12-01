@@ -1,6 +1,6 @@
 import cv2
 import numpy as np
-
+import Circle
 def sharpen_image(image):
     rows, cols = image.shape[:2]
 
@@ -38,27 +38,22 @@ def find_object_center(img, winname, flag):
     kernel = np.ones((5, 5), np.uint8)
     mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, kernel)    # removes small white specks
     mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, kernel)   # fills small holes
-    kernel = np.ones((5, 5), np.uint8)
-    mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, kernel)    # removes small white specks
-    mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, kernel)   # fills small holes
 
     contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
     if contours:
         c = max(contours, key=cv2.contourArea)
         ((x, y), radius) = cv2.minEnclosingCircle(c)
         if radius > 10 and cv2.contourArea(c)>200:
-        if radius > 10 and cv2.contourArea(c)>200:
             center = (int(x), int(y))
             cv2.circle(img, center, int(radius), (0, 255, 0), 2)
             cv2.imshow(winname, img)
             cv2.waitKey(1)
             if flag:
-                return x, y, img , radius
-                return x, y, img , radius
-            return x,y
+                circle=Circle((x,y),radius)
+                return circle,img
+            return circle
     cv2.imshow(winname, img)
     cv2.waitKey(1)
     if flag:
-        return None,None,None,None
-        return None,None,None,None
+        return None,None
     return None
