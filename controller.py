@@ -51,8 +51,6 @@ def main():
         #     dir2 = 1
         
         send_command(dir1, abs(theta), dir2, abs(phi), power_rifle)
-if __name__ == "__main__":
-    main()
     
     
 
