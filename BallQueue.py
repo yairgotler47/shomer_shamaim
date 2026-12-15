@@ -60,6 +60,7 @@ class BallQueue:
 
     def score(self,ball):
         return ball.hit_index
+    
     def pop(self):
         self.balls=self.balls[1:]
 
