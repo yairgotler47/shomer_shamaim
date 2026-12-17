@@ -35,7 +35,7 @@ class MotionBallDetector:
         self.buffer = deque(maxlen=3)
 
     def update(self, gray_frame, timestamp_s):
-        # Returns (best_ball_detection, middle_gray_frame, middle_time)
+        # Returns (all_ball_detections, middle_gray_frame, middle_time)
         blurred = cv2.GaussianBlur(gray_frame, self.blur_ksize, 0)
         self.buffer.append((gray_frame, blurred, timestamp_s))
 
@@ -59,6 +59,8 @@ class MotionBallDetector:
         best_det = None
         best_score = float("inf")
 
+        detections = []
+
         for cnt in contours:
             area = cv2.contourArea(cnt)
             if len(cnt) < 5 or not (self.min_area <= area <= self.max_area):
@@ -76,13 +78,14 @@ class MotionBallDetector:
             ideal_area = math.pi * axis1 * axis2 / 4.0
             match_ratio = area / ideal_area
             if self.min_match <= match_ratio <= self.max_match:
-                score = abs(1.0 - match_ratio)
-                if score < best_score:
-                    best_score = score
-                    avg_radius = (axis1 + axis2) / 4.0
-                    best_det = Detection(cx, cy, avg_radius, ellipse, t2)
+                # score = abs(1.0 - match_ratio)
+                # if score < best_score:
+                #     best_score = score
+                #     best_det = Detection(cx, cy, avg_radius, ellipse, t2)
+                avg_radius = (axis1 + axis2) / 4.0
+                detections.append(Detection(cx,cy,avg_radius,ellipse,t2))
 
-        return best_det, raw2, t2
+        return detections, raw2, t2
 
 
 def match_stereo_detections(

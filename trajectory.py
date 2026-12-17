@@ -97,7 +97,7 @@ def choose_hit_index(future_points,tm,v,dt):
     for i in range(k,len(future_points)):
         point = future_points[i]
         lat = np.arctan(point[1]/point[2])
-        tf = point[0]/(v*np.cos(lat+lat_buff))
+        tf = np.sqrt(point[2]**2+point[1]**2)/(v*np.cos(lat+lat_buff))
         if tm + buffer + tf < dt*i:
             return i
     return -1
