@@ -89,15 +89,15 @@ def show_3d_graph(points3d_1, points3d_2):
 
 
 def choose_hit_index(future_points,tm,v,dt):
-    buffer=0
-    lat_buff=0
+    buffer = 0
     k=0
     while dt*k <= tm + buffer:
         k+=1
     for i in range(k,len(future_points)):
         point = future_points[i]
-        lat = np.arctan(point[1]/point[2])
-        tf = np.sqrt(point[2]**2+point[1]**2)/(v*np.cos(lat+lat_buff))
+        possible_lats = [np.arctan(lat) for lat in np.roots([np.sqrt(point[0]**2+point[2]**2),(point[1]+(G/(2*(v**2))*(point[0]**2+point[2]**2)*(-1),np.sqrt(point[0]**2+point[2]**2),-1*point[1]))])]
+        lat = possible_lats[0]
+        tf = np.sqrt(point[2]**2+point[1]**2)/(v*np.cos(lat))
         if tm + buffer + tf < dt*i:
             return i
     return -1

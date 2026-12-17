@@ -17,6 +17,7 @@ class Detection:
 class MotionBallDetector:
     def __init__(
         self,
+        triangulator,
         blur_ksize=(7, 7),
         diff_thresh=18,
         min_area=120.0,
@@ -30,6 +31,7 @@ class MotionBallDetector:
         self.max_area = max_area
         self.max_elongation = max_elongation
         self.min_match, self.max_match = ellipse_match_range
+        self.triangulatior = triangulator
 
         self.kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
         self.buffer = deque(maxlen=3)
@@ -55,9 +57,6 @@ class MotionBallDetector:
 
         contours, _ = cv2.findContours(
             thresh, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-
-        best_det = None
-        best_score = float("inf")
 
         detections = []
 
@@ -87,18 +86,58 @@ class MotionBallDetector:
 
         return detections, raw2, t2
 
+    def find_balls(self,left_frame,right_frame,time,left_records,right_records):
+        left_dets, left_mid, mid_time = self.update(left_frame, time)
+        right_dets, right_mid, _ = self.update(right_frame, time)
+
+        if left_mid is None or right_mid is None or mid_time is None:
+            return
+        if not left_dets or not right_dets:
+            return
+
+        matched_detections = match_stereo_detections(left_dets,right_dets)
+        center_points = []
+        for i in range(len(left_dets)):
+            center_points.append(self.triangulator.triangulate_point(
+                                (left_dets[i].x, left_dets[i].y),
+                                (matched_detections[i].x, matched_detections[i].y),
+                            ))
+        left_records.append((left_frame))
+        return center_points
+
+
 
 def match_stereo_detections(
-    left_det,
-    right_det,
+    left_detections,
+    right_detections,
     max_y_diff=20.0,
     max_radius_diff=15.0,
 ):
     # Checks whether the left and right detections belong to the same 3D ball
-    if left_det is None or right_det is None:
-        return False
+    matched = []
+    for i in range(len(left_detections)):
+        min_sum = None
+        best_detection = None
+        
+        for j in range(len(right_detections)):
+            in_range = True
+            x_diff = right_detections[i].x - left_detections[j].x
+            y_diff = np.abs(right_detections[i].y - left_detections[j].y)
+            radius_diff = np.abs(right_detections[i].radius - left_detections[j].radius)
+            new_sum = y_diff+radius_diff
+            if y_diff > max_y_diff or radius_diff > max_radius_diff or x_diff<0:
+                in_range = False
+    
+            if in_range:
+                if min_sum == None:
+                    min_sum = new_sum
+                if new_sum <= min_sum:
+                    best_detection = right_detections[j]
+                    min_sum = new_sum
+        matched.append(best_detection)
 
-    return abs(left_det.radius - right_det.radius) <= max_radius_diff
+    return matched
+
 
 
 def draw_detection(gray_img, det):

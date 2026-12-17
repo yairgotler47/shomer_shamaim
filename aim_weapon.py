@@ -12,12 +12,14 @@ import calibrate
 # MIN_RAD_ROT = (np.pi*0)/100
 # MAX_RAD_ROT = (np.pi*45)/100
 ZERO_TOP = 20
+G = 980
 TRANSLATION_VEC = [-10, -5, 10]
 
-
-def calc_rotation(point3d, translation_vec: np.ndarray):
+def calc_rotation(point3d,shoot_speed, translation_vec: np.ndarray):
     curr = np.asarray(point3d, dtype=np.float64) + translation_vec
-    lat = float(np.arctan2(curr[0], curr[2]))
+    possible_lats = [np.arctan(lat) for lat in np.roots([np.sqrt(point3d[0]**2+point3d[2]**2),(point3d[1]+(G/(2*(shoot_speed**2))*(point3d[0]**2+point3d[2]**2)*(-1),np.sqrt(point3d[0]**2+point3d[2]**2),-1*point3d[1]))])]
+
+    lat = possible_lats[0]
     pitch = float(np.arctan2(curr[1], np.hypot(curr[2], curr[0])))
     return lat, pitch
 
@@ -29,9 +31,11 @@ class WeaponController:
         baudrate=115200,
         translation_vec: np.ndarray = TRANSLATION_VEC,
         dry_run=False,
+        shoot_speed=1000,
     ):
         self.translation_vec = np.asarray(translation_vec, dtype=np.float64)
         self.dry_run = dry_run
+        self.shoot_speed=shoot_speed
         self.ser = None if dry_run else serial.Serial(
             port, baudrate, timeout=0.01)
 
@@ -54,7 +58,7 @@ class WeaponController:
                                dir_p, abs(phi_steps), to_shoot)
 
     def aim_at_point(self, point3d, to_shoot=0):
-        theta, phi = calc_rotation(point3d, self.translation_vec)
+        theta, phi = calc_rotation(point3d, self.shoot_speed,self.translation_vec)
         self.send_angles(theta, phi, to_shoot=to_shoot)
 
     def reset_position(self):

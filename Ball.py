@@ -66,7 +66,7 @@ class Ball:
     def match_ball_score(self,center):
         score = 0
         for i in range(3):
-            score += (center[i]-self.future_points[0])**2
+            score += (center[i]-trajectory.predict_trajectory(self.state,self.P,self.Q,dt = 0.0111, steps=1)[0])**2
         return np.sqrt(score)
 
     def in_area(self,area):

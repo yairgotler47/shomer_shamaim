@@ -64,8 +64,7 @@ def process_stereo_video(cam, triangulator, target_control, show_preview=True):
     cv2.waitKey(0)
     cv2.destroyWindow("Stereo Preview")
 
-    left_detector = MotionBallDetector()
-    right_detector = MotionBallDetector()
+    detector = MotionBallDetector(triangulator)
 
     left_records = []
     right_records = []
@@ -77,23 +76,8 @@ def process_stereo_video(cam, triangulator, target_control, show_preview=True):
             break
 
         left_gray, right_gray, time = frames
-        left_dets, left_mid, mid_time = left_detector.update(left_gray, time)
-        right_dets, right_mid, _ = right_detector.update(right_gray, time)
 
-        if left_mid is None or right_mid is None or mid_time is None:
-            continue
-        if not left_dets or not right_dets:
-            continue
-
-        center_points = []
-        for left_det,right_det in zip(left_dets,right_dets):
-            if match_stereo_detections(left_det, right_det):
-                center_points.append(triangulator.triangulate_point(
-                    (left_det.x, left_det.y),
-                    (right_det.x, right_det.y),
-                ))
-                left_records.append((left_mid, left_det))
-                right_records.append((right_mid, right_det))
+        center_points = detector.find_balls(left_gray,right_gray,time)
 
         target_control.refresh(center_points,time)
 
