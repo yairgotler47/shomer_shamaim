@@ -4,9 +4,9 @@ import numpy as np
 
 
 class StereoCamera:
-    def __init__(self, left_idx=1, right_idx=2, width=640, height=480, fps=60):
-        self.cap_left = cv2.VideoCapture(left_idx)
-        self.cap_right = cv2.VideoCapture(right_idx)
+    def __init__(self, left_idx=1, right_idx=2, width=1920, height=1080, fps=90):
+        self.cap_left = cv2.VideoCapture(left_idx, cv2.CAP_V4L2)
+        self.cap_right = cv2.VideoCapture(right_idx, cv2.CAP_V4L2)
 
         for cap in (self.cap_left, self.cap_right):
             cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))

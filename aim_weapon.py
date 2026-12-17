@@ -7,6 +7,7 @@ import math
 import capture
 import triangulate
 import calibrate
+from Stereo_Camera import StereoCamera
 
 
 # MIN_RAD_ROT = (np.pi*0)/100
@@ -64,29 +65,29 @@ class WeaponController:
         self.ser.close()
 
 
-# def point_capture(event, x, y, flags, param):
-#     state = param
-#     if event == cv2.EVENT_LBUTTONDOWN:
-#         print(f"Coordinate of Image: ({x}, {y})")
-#         state["point"] = (x, y)
-#         cv2.circle(state["image"], (x, y), radius=2,
-#                    color=(180, 180, 255), thickness=-1)
-#         cv2.putText(state["image"], f'({x}, {y})', (x+8, y-8),
-#                     cv2.FONT_HERSHEY_SIMPLEX, 0.5, (180, 180, 255), 2)
-#         cv2.imshow('image', state["image"])
+def point_capture(event, x, y, flags, param):
+    state = param
+    if event == cv2.EVENT_LBUTTONDOWN:
+        print(f"Coordinate of Image: ({x}, {y})")
+        state["point"] = (x, y)
+        cv2.circle(state["image"], (x, y), radius=2,
+                   color=(180, 180, 255), thickness=-1)
+        cv2.putText(state["image"], f'({x}, {y})', (x+8, y-8),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.5, (180, 180, 255), 2)
+        cv2.imshow('image', state["image"])
 
 
-# def pick_point_with_mouse(img):
-#     state = {
-#         "image": img.copy(),
-#         "point": None,
-#     }
-#     cv2.imshow("image", state["image"])
-#     cv2.setMouseCallback('image', point_capture, param=state)
-#     cv2.waitKey(0)
-#     cv2.destroyAllWindows()
-#     print(state["point"])
-#     return state["point"]
+def pick_point_with_mouse(img):
+    state = {
+        "image": img.copy(),
+        "point": None,
+    }
+    cv2.imshow("image", state["image"])
+    cv2.setMouseCallback('image', point_capture, param=state)
+    cv2.waitKey(0)
+    cv2.destroyAllWindows()
+    print(state["point"])
+    return state["point"]
 
 
 # def aim_at_clicked_point(cam_l, cam_r, mtx1, mtx2, dist1, dist2, R, T, translation_vec, to_shoot):
@@ -111,62 +112,36 @@ class WeaponController:
 #     return True
 
 
-# def pick_point(cam_l, cam_r, mtx1, mtx2, dist1, dist2, R, T):
-#     _, l_frame, _, r_frame = capture.read_stereo_frames(cam_l, cam_r)
-#     pt1 = np.float64(pick_point_with_mouse(l_frame))
-#     pt2 = np.float64(pick_point_with_mouse(r_frame))
-#     if pt1 is None or pt2 is None:
-#         return True
-#     point3d = triangulate.triangulate_single(
-#         mtx1, mtx2, dist1, dist2, pt1, pt2, R, T)
-#     return point3d
+def pick_point(cam_l, cam_r, mtx1, mtx2, dist1, dist2, R, T):
+    _, l_frame, _, r_frame = capture.read_stereo_frames(cam_l, cam_r)
+    pt1 = np.float64(pick_point_with_mouse(l_frame))
+    pt2 = np.float64(pick_point_with_mouse(r_frame))
+    if pt1 is None or pt2 is None:
+        return True
+    point3d = triangulate.triangulate_single(
+        mtx1, mtx2, dist1, dist2, pt1, pt2, R, T)
+    return point3d
 
 
-# def get_trans(cam_l, cam_r, mtx1, mtx2, dist1, dist2, R, T):
-#     black = pick_point(cam_l, cam_r, mtx1, mtx2, dist1, dist2, R, T)
-#     red = pick_point(cam_l, cam_r, mtx1, mtx2, dist1, dist2, R, T)
-#     return [black[0] - red[0], black[1] - red[1], black[2] - red[2]]
+def get_trans(cam_l, cam_r, mtx1, mtx2, dist1, dist2, R, T):
+    black = pick_point(cam_l, cam_r, mtx1, mtx2, dist1, dist2, R, T)
+    red = pick_point(cam_l, cam_r, mtx1, mtx2, dist1, dist2, R, T)
+    return [black[0] - red[0], black[1] - red[1], black[2] - red[2]]
 
 
-# def main():
-#     cam_r = None
-#     cam_l = None
+def main():
+    cam = StereoCamera(left_idx=0, right_idx=2, width=640, height=480, fps=90)
+    mtx1, mtx2, dist1, dist2, r, t = calibrate.get_params()
+    triangulator = triangulate.StereoTriangulator(mtx1, mtx2, dist1, dist2, r, t)
+    while True:
+        frames = cam.read_frames()
+        left_back, right_back, _ = frames
+        p_left = pick_point_with_mouse(left_back)
+        p_right = pick_point_with_mouse(right_back)
 
-#     print(cam_r)
-#     cam_r = cv2.VideoCapture(2)
-#     cam_l = cv2.VideoCapture(1)
-#     mtx1, mtx2, dist1, dist2, R, T = calibrate.get_params()
-#     # pt1 = pick_point_with_mouse(cam_r)
-#     # pt2 = pick_point_with_mouse()
-#     # to shoot tv = [-8,20,13]
-#     translation_vec = TRANSLATION_VEC
-#     while True:
-#         send_tick_command(0, 0, 0, 0, 0)
-#         to_shoot = input("enter one to make gun shoot: ")
-#         if (to_shoot == '1'):
-#             to_shoot = 1
-#         else:
-#             to_shoot = 0
-#         aim_at_clicked_point(cam_l, cam_r, mtx1, mtx2, dist1,
-#                              dist2, R, T, translation_vec, to_shoot)
-
-#         chang = input("change: ")
-#         if (chang):
-#             a = float(input("1: "))
-#             b = float(input("2: "))
-#             c = float(input("3: "))
-#             translation_vec = [a, b, c]
-#             # translation_vec = get_trans(cam_l, cam_r, mtx1, mtx2, dist1, dist2, R, T)
-
-#         # if(chang == '1'):
-#         #     a = float(input("1: "))
-#         #     b= float(input("2: "))
-#         #     c = float(input("3: "))
-#         #     translation_vec = [a,b,c]
-
-#     aim_at_clicked_point(cam_l, cam_r, mtx1, mtx2, dist1,
-#                          dist2, R, T, translation_vec)
+        print(triangulator.triangulate_point(p_left, p_right))
 
 
-# if __name__ == "__main__":
-#     main()
+
+if __name__ == "__main__":
+    main()

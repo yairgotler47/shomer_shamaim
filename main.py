@@ -5,21 +5,22 @@ import numpy as np
 
 import calibrate
 import trajectory
-from ball import Ball
+from Ball import Ball
 from detector import Detection, MotionBallDetector, draw_detection, match_stereo_detections
 from aim_weapon import WeaponController
-from stereo_camera import StereoCamera
+from Stereo_Camera import StereoCamera
 from triangulate import StereoTriangulator
 
 CAL_IMAGE_NUM = 15
 THROW_SPEED_THRESHOLD = 170.0  # cm/s
-MIN_FLIGHT_FRAMES = 6
+MIN_FLIGHT_FRAMES = 10
 T_M = 0.5
 SHOOT_SPEED = 1000
-MAX_FRAMES = 1000
+MAX_FRAMES = 500
 
 
 def save_as_images(images, folder="saved_frames", img_name=""):
+    os.makedirs(folder, exist_ok=True)
     for filename in os.listdir(folder):
         if filename.endswith('.png'):
             os.remove(os.path.join(folder, filename))
@@ -130,11 +131,11 @@ def process_stereo_video(cam, triangulator, weapon, show_preview=True):
 
 
 def main():
-    cam = StereoCamera(left_idx=2, right_idx=1, width=640, height=480, fps=60)
+    cam = StereoCamera(left_idx=0, right_idx=2, width=640, height=480, fps=90)
     weapon = WeaponController(port="COM13", dry_run=True)
 
     try:
-        # run_calibration(cam)
+        #run_calibration(cam)
         mtx1, mtx2, dist1, dist2, r, t = calibrate.get_params()
         triangulator = StereoTriangulator(mtx1, mtx2, dist1, dist2, r, t)
         process_stereo_video(cam, triangulator, weapon, show_preview=False)
@@ -145,6 +146,7 @@ def main():
 
 if __name__ == "__main__":
     main()
+
 
 # while True:
 #     #aim_weapon.send_tick_command(0,0,0,1,20)
