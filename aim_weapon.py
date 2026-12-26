@@ -16,9 +16,9 @@ ZERO_TOP = 20
 G = 980
 TRANSLATION_VEC = [-10, -5, 10]
 
-def calc_rotation(point3d,shoot_speed, translation_vec: np.ndarray):
-    curr = np.asarray(point3d, dtype=np.float64) + translation_vec
-    possible_lats = [np.arctan(lat) for lat in np.roots([np.sqrt(point3d[0]**2+point3d[2]**2),(point3d[1]+(G/(2*(shoot_speed**2))*(point3d[0]**2+point3d[2]**2)*(-1),np.sqrt(point3d[0]**2+point3d[2]**2),-1*point3d[1]))])]
+def calc_rotation(point,shoot_speed, translation_vec: np.ndarray):
+    curr = np.asarray(point, dtype=np.float64) + translation_vec
+    possible_lats = [np.arctan(lat) for lat in np.roots([np.sqrt(point[0]**2+point[2]**2),(point[1]+(G/(2*(shoot_speed**2))*(point[0]**2+point[2]**2)))*(-1),np.sqrt(point[0]**2+point[2]**2),(-1)*point[1]])]
 
     lat = possible_lats[0]
     pitch = float(np.arctan2(curr[1], np.hypot(curr[2], curr[0])))
@@ -46,7 +46,7 @@ class WeaponController:
             f"{dir2};{int(round(phi)):03d};{power_rifle}"
         )
         if self.dry_run:
-            print(f"dry run: {cmd}")
+            # print(f"dry run: {cmd}")
             return
         self.ser.write(cmd.encode())
 

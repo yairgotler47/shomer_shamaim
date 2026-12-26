@@ -1,24 +1,32 @@
 import time
 import cv2
+import json
 import numpy as np
+from FrameProvider import FrameProvider
 
-
-class StereoCamera:
-    def __init__(self, left_idx=1, right_idx=2, width=1920, height=1080, fps=90):
+class StereoCamera(FrameProvider):
+    def __init__(self, left_idx=1, right_idx=2, width=1920, height=1080, fps=90, exposure=70, num_frames = 500):
         self.cap_left = cv2.VideoCapture(left_idx, cv2.CAP_V4L2)
         self.cap_right = cv2.VideoCapture(right_idx, cv2.CAP_V4L2)
-
+        self.num_frames = num_frames
+        self.frame_counter = 0
         for cap in (self.cap_left, self.cap_right):
             cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))
             cap.set(cv2.CAP_PROP_FRAME_WIDTH, width)
             cap.set(cv2.CAP_PROP_FRAME_HEIGHT, height)
             cap.set(cv2.CAP_PROP_FPS, fps)
+            if exposure is not None:
+                cap.set(cv2.CAP_PROP_AUTO_EXPOSURE, 1)
+                cap.set(cv2.CAP_PROP_EXPOSURE, exposure) # exposure time = 1/10,000 * exposure
 
         if not (self.cap_left.isOpened() and self.cap_right.isOpened()):
             self.release()
             raise RuntimeError(
                 f"Could not open webcams ({left_idx}, {right_idx}).")
-
+        
+    def has_more_frames(self):
+        return self.frame_counter < self.num_frames
+    
     def read_frames(self):
         if not (self.cap_left.grab() and self.cap_right.grab()):
             return None
@@ -31,6 +39,8 @@ class StereoCamera:
 
         left_gray = cv2.cvtColor(frame_l, cv2.COLOR_BGR2GRAY)
         right_gray = cv2.cvtColor(frame_r, cv2.COLOR_BGR2GRAY)
+
+        self.frame_counter += 1
         return left_gray, right_gray, timestamp_s
 
     def capture_calibration_pairs(self, count):
