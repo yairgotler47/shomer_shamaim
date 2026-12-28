@@ -17,7 +17,6 @@ class Detection:
 class MotionBallDetector:
     def __init__(
         self,
-        triangulator,
         blur_ksize=(7, 7),
         diff_thresh=18,
         min_area=120.0,
@@ -31,8 +30,6 @@ class MotionBallDetector:
         self.max_area = max_area
         self.max_elongation = max_elongation
         self.min_match, self.max_match = ellipse_match_range
-        self.triangulatior = triangulator
-
         self.kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
         self.buffer = deque(maxlen=3)
 
@@ -104,6 +101,33 @@ class MotionBallDetector:
                             ))
         left_records.append((left_frame))
         return center_points
+
+    def find_best_detection(self,contours,time):
+        best_det = None
+        best_score = float("inf")
+        for item in contours:
+            area = cv2.contourArea(cnt)
+            if len(cnt) < 5 or not (self.min_area <= area <= self.max_area):
+                continue
+
+            ellipse = cv2.fitEllipse(cnt)
+            (cx, cy), (axis1, axis2), _ = ellipse
+            if axis1 <= 0 or axis2 <= 0:
+                continue
+
+            elongation = max(axis1, axis2) / min(axis1, axis2)
+            if elongation > self.max_elongation:
+                continue
+
+            ideal_area = math.pi * axis1 * axis2 / 4.0
+            match_ratio = area / ideal_area
+            if self.min_match <= match_ratio <= self.max_match:
+                score = abs(1.0 - match_ratio)
+                if score < best_score:
+                    best_score = score
+                    avg_radius = (axis1 + axis2) / 4.0
+                    best_det = Detection(cx, cy, avg_radius, ellipse, time)
+        return best_det
 
 
 
