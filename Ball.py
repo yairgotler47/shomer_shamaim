@@ -4,7 +4,10 @@ import trajectory
 T_M = 0.5
 SHOOT_SPEED = 1000
 
+
 class Ball:
+    counter = 0
+
     def __init__(self, center, timestamp):
         pos = np.asarray(center, dtype=np.float64)
         self.center_points = [pos]
@@ -24,6 +27,9 @@ class Ball:
         self.ready = False
         self.hit_index = -1
 
+        Ball.counter += 1
+        self.id = Ball.counter
+
     def predict(self, now):
         if not self.in_flight:
             return
@@ -36,42 +42,53 @@ class Ball:
     def update(self, center, now, throw_speed_threshold, min_flight_frames):
         pos = np.asarray(center, dtype=np.float64)
         dt = max(now - self.last_time, 1e-4)
-        raw_vel = (pos - self.last_pos) / dt
-        raw_speed = float(np.linalg.norm(raw_vel))
 
-        self.last_pos = pos
-        self.last_time = now
         self.center_points.append(pos)
 
         if not self.in_flight:
+            raw_vel = (pos - self.last_pos) / dt
+            raw_speed = float(np.linalg.norm(raw_vel))
+            self.last_pos = pos
+            self.last_time = now
             self.state[:3] = pos
+
             if raw_speed >= throw_speed_threshold:
-                print(f"IN FLIGHT!")
+                print(f"BALL {self.id} IN FLIGHT!")
                 self.state = np.concatenate([pos, raw_vel])
                 self.in_flight = True
                 self.flight_frames = 1
             return
 
+        self.last_pos = pos
+        self.last_time = now
         self.state, self.P = trajectory.update(
-            self.state, self.P, self.H, self.R, pos)
+            self.state, self.P, self.H, self.R, pos
+        )
         self.flight_frames += 1
 
         if self.flight_frames >= min_flight_frames and not self.future_points:
             self.future_points = trajectory.predict_trajectory(
-                self.state, self.P, self.Q)
+                self.state, self.P, self.Q
+            )
             self.ready = True
-            self.hit_index=trajectory.choose_hit_index(self.future_points,T_M,SHOOT_SPEED,0.033)
-        return
+            self.hit_index = trajectory.choose_hit_index(
+                self.future_points, T_M, SHOOT_SPEED, 0.033
+            )
+        
+        
 
-    def match_ball_score(self,center):
-        score = 0
-        for i in range(3):
-            score += (center[i]-trajectory.predict_trajectory(self.state,self.P,self.Q,dt = 0.0111, steps=1)[0])**2
-        return np.sqrt(score)
+    def match_ball_score(self, center, now=None):
+        pos = np.asarray(center, dtype=np.float64)
+        if not self.in_flight or now is None:
+            return float(np.linalg.norm(pos - self.state[:3]))
 
-    def in_area(self,area):
+        dt = max(now - self.last_time, 1e-4)
+        F, B_u = trajectory.build_motion_matrices(dt)
+        pred_pos = (F @ self.state + B_u)[:3]
+        return float(np.linalg.norm(pos - pred_pos))
+
+    def in_area(self, area):
         for i in range(3):
-            if self.last_pos[i]<=area[i][0] or self.last_pos[i]>=area[i][0]:
+            if self.state[i] < area[i][0] or self.state[i] > area[i][1]:
                 return False
         return True
-
