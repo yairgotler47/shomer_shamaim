@@ -9,4 +9,7 @@ class FrameProvider(ABC):
     def read_frames(self):
         """returns the next frames"""
 
+    @abstractmethod
+    def release(self):
+        """releases the camera"""
     

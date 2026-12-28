@@ -10,9 +10,11 @@ from BallQueue import BallQueue
 from detector import Detection, MotionBallDetector, draw_detections, match_stereo_detections, find_balls
 from aim_weapon import WeaponController
 from Stereo_Camera import StereoCamera
+from TestVideo import TestVideo
 from triangulate import StereoTriangulator
 from PIL import Image
 from PIL.PngImagePlugin import PngInfo
+import trajectory
 
 CAL_IMAGE_NUM = 15
 THROW_SPEED_THRESHOLD = 170.0  # cm/s
@@ -43,6 +45,20 @@ def save_as_images(images, timestamps, folder="saved_frames", img_name=""):
 
     print(f"Saved {len(images)} images to {folder}")
 
+def record_stereo_video(cam: StereoCamera, num_frames=500):
+    left_frames, right_frames, timestamps = [], [], []
+
+    for _ in range(num_frames):
+        frames = cam.read_frames()
+        if frames is None:
+            break
+        left_frame, right_frame, timestamp = frames
+        left_frames.append(left_frame.copy())
+        right_frames.append(right_frame.copy())
+        timestamps.append(timestamp)
+
+    save_as_images(left_frames, timestamps, folder="left_frames", img_name="left")
+    save_as_images(right_frames, timestamps, folder="right_frames", img_name="right")
 
 def run_calibration(cam: StereoCamera):
     left_imgs, right_imgs = cam.capture_calibration_pairs(CAL_IMAGE_NUM)
@@ -88,10 +104,7 @@ def process_stereo_video(cam: FrameProvider, triangulator, target_control, show_
         detectors = (left_detector, right_detector)
         records = (left_records, right_records, left_times, right_times)
 
-        print("Here")
-        center_points = find_balls(frames, detectors, records ,triangulator)
-        if center_points:
-            counter+=1
+        center_points = find_balls(frames, detectors, records ,triangulator, record_frames=True)
 
         _, _, time = frames
         target_control.refresh(center_points,time)
@@ -111,7 +124,6 @@ def process_stereo_video(cam: FrameProvider, triangulator, target_control, show_
 
     save_as_images(left_records, left_times, "images_captured_left", "left")
     save_as_images(right_records, right_times, "images_captured_right", "right")
-    print(counter)
 
     # if ball:
     #     trajectory.show_3d_graph(ball.center_points, ball.future_points)
@@ -120,7 +132,17 @@ def process_stereo_video(cam: FrameProvider, triangulator, target_control, show_
 
 
 def main():
-    cam = StereoCamera(left_idx=0, right_idx=2, width=640, height=480, fps=90)
+    RECORD_MODE = False
+    if RECORD_MODE:
+        cam = StereoCamera(left_idx=0, right_idx=2, width=640, height=480, fps=90)
+        try:
+            record_stereo_video(cam, num_frames=500)
+        finally:
+            cam.release()
+        return
+
+    # cam = StereoCamera(left_idx=0, right_idx=2, width=640, height=480, fps=90)
+    cam = TestVideo()
     weapon = WeaponController(port="COM13", dry_run=True)
     ball_queue = BallQueue(THROW_SPEED_THRESHOLD, MIN_FLIGHT_FRAMES, AREA, AREA)
     target = TargetController(ball_queue,weapon,MAX_AIM_FRAMES)

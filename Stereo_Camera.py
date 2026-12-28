@@ -17,7 +17,7 @@ class StereoCamera(FrameProvider):
             cap.set(cv2.CAP_PROP_FPS, fps)
             if exposure is not None:
                 cap.set(cv2.CAP_PROP_AUTO_EXPOSURE, 1)
-                cap.set(cv2.CAP_PROP_EXPOSURE, exposure) #shutter speed = 1/10000 *exposure
+                cap.set(cv2.CAP_PROP_EXPOSURE, exposure) # exposure time = 1/10,000 * exposure
 
         if not (self.cap_left.isOpened() and self.cap_right.isOpened()):
             self.release()

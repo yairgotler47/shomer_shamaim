@@ -45,5 +45,3 @@ class TargetController:
 
     def draw_targets(self,records):
         pass
-
-        
