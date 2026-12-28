@@ -5,11 +5,12 @@ T_M = 0.5
 SHOOT_SPEED = 1000
 
 class Ball:
+    counter = 0
     def __init__(self, center, timestamp):
         pos = np.asarray(center, dtype=np.float64)
         self.center_points = [pos]
         self.future_points = []
-
+    
         self.last_pos = pos
         self.last_time = timestamp
 
@@ -23,6 +24,9 @@ class Ball:
         self.has_aimed = False
         self.ready = False
         self.hit_index = -1
+
+        Ball.counter += 1
+        self.id = Ball.counter
 
     def predict(self, now):
         if not self.in_flight:
@@ -46,7 +50,7 @@ class Ball:
         if not self.in_flight:
             self.state[:3] = pos
             if raw_speed >= throw_speed_threshold:
-                print(f"IN FLIGHT!")
+                print(f"BALL {self.id} IN FLIGHT!")
                 self.state = np.concatenate([pos, raw_vel])
                 self.in_flight = True
                 self.flight_frames = 1
@@ -65,13 +69,11 @@ class Ball:
 
     def match_ball_score(self,center):
         score = 0
-        for i in range(3):
-            score += (center[i]-trajectory.predict_trajectory(self.state,self.P,self.Q,dt = 0.0111, steps=1)[0])**2
-        return np.sqrt(score)
+        return np.linalg.norm(center-trajectory.predict_trajectory(self.state,self.P,self.Q,dt = 0.0111, steps=1)[0])
 
     def in_area(self,area):
         for i in range(3):
-            if self.last_pos[i]<=area[i][0] or self.last_pos[i]>=area[i][0]:
+            if self.state[i]<area[i][0] or self.state[i]>area[i][1]:
                 return False
         return True
 

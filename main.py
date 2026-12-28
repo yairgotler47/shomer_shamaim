@@ -1,14 +1,18 @@
 import os
 import cv2
 import numpy as np
+import json
 
+from FrameProvider import FrameProvider
 import calibrate
 from TargetController import TargetController
 from BallQueue import BallQueue
-from detector import Detection, MotionBallDetector, draw_detection, match_stereo_detections
+from detector import Detection, MotionBallDetector, draw_detections, match_stereo_detections, find_balls
 from aim_weapon import WeaponController
 from Stereo_Camera import StereoCamera
 from triangulate import StereoTriangulator
+from PIL import Image
+from PIL.PngImagePlugin import PngInfo
 
 CAL_IMAGE_NUM = 15
 THROW_SPEED_THRESHOLD = 170.0  # cm/s
@@ -17,13 +21,13 @@ T_M = 0.5
 SHOOT_SPEED = 1000
 MAX_FRAMES = 500
 MAX_AIM_FRAMES = 10
-AREA=[[-1.5,1.5],[0,3],[-2,2]]
+AREA=[[-150,150],[-200,200],[0,300]]
 
 
-def save_as_images(images, folder="saved_frames", img_name=""):
+def save_as_images(images, timestamps, folder="saved_frames", img_name=""):
     os.makedirs(folder, exist_ok=True)
     for filename in os.listdir(folder):
-        if filename.endswith('.png'):
+        if filename.endswith(".png"):
             os.remove(os.path.join(folder, filename))
             print(f"deleted: {filename}")
 
@@ -31,9 +35,12 @@ def save_as_images(images, folder="saved_frames", img_name=""):
         print(f"No images to save in {folder}")
         return
 
-    for idx, (gray_img, det) in enumerate(images):
+    for idx, gray_img in enumerate(images):
+        meta = PngInfo()
+        meta.add_text("perf_counter", repr(timestamps[idx]))
         filepath = os.path.join(folder, f"frame_{img_name}_{idx:03d}.png")
-        cv2.imwrite(filepath, draw_detection(gray_img, det))
+        Image.fromarray(gray_img).save(filepath, pnginfo=meta)
+
     print(f"Saved {len(images)} images to {folder}")
 
 
@@ -53,33 +60,40 @@ def run_calibration(cam: StereoCamera):
     calibrate.write_params(mtx1, mtx2, dist1, dist2, r, t)
 
 
-def process_stereo_video(cam, triangulator, target_control, show_preview=True):
+def process_stereo_video(cam: FrameProvider, triangulator, target_control, show_preview=True):
 
-    frames = cam.read_frames()
-    if frames is None:
+    back_frames = cam.read_frames()
+    if back_frames is None:
         print("Failed to read initial stereo frames.")
         return
 
-    left_back, right_back, _ = frames
+    left_back, right_back, _ = back_frames
     cv2.imshow("Stereo Preview", np.hstack((left_back, right_back)))
     cv2.waitKey(0)
     cv2.destroyWindow("Stereo Preview")
 
-    detector = MotionBallDetector(triangulator)
+    left_detector = MotionBallDetector()
+    right_detector = MotionBallDetector()
+    counter = 0
+    left_records, left_times = [], []
+    right_records, right_times = [], []
 
-    left_records = []
-    right_records = []
 
-    for _ in range(MAX_FRAMES):
+    while cam.has_more_frames():
 
         frames = cam.read_frames()
         if frames is None:
             break
 
-        left_gray, right_gray, time = frames
+        detectors = (left_detector, right_detector)
+        records = (left_records, right_records, left_times, right_times)
 
-        center_points = detector.find_balls(left_gray,right_gray,time)
+        print("Here")
+        center_points = find_balls(frames, detectors, records ,triangulator)
+        if center_points:
+            counter+=1
 
+        _, _, time = frames
         target_control.refresh(center_points,time)
 
 
@@ -95,8 +109,9 @@ def process_stereo_video(cam, triangulator, target_control, show_preview=True):
     if show_preview:
         cv2.destroyAllWindows()
 
-    save_as_images(left_records, "images_captured_left", "left")
-    save_as_images(right_records, "images_captured_right", "right")
+    save_as_images(left_records, left_times, "images_captured_left", "left")
+    save_as_images(right_records, right_times, "images_captured_right", "right")
+    print(counter)
 
     # if ball:
     #     trajectory.show_3d_graph(ball.center_points, ball.future_points)
@@ -107,7 +122,7 @@ def process_stereo_video(cam, triangulator, target_control, show_preview=True):
 def main():
     cam = StereoCamera(left_idx=0, right_idx=2, width=640, height=480, fps=90)
     weapon = WeaponController(port="COM13", dry_run=True)
-    ball_queue = BallQueue(THROW_SPEED_THRESHOLD, MIN_FLIGHT_FRAMES, AREA)
+    ball_queue = BallQueue(THROW_SPEED_THRESHOLD, MIN_FLIGHT_FRAMES, AREA, AREA)
     target = TargetController(ball_queue,weapon,MAX_AIM_FRAMES)
 
     try:
