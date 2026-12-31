@@ -31,7 +31,6 @@ class BallQueue:
         updated_balls = []
         priority_area_balls = []
         used_balls = set()
-
         for center_point in center_points:
             ball_tuple = self.match_ball(center_point, used_balls, time)
             if not ball_tuple:
@@ -51,7 +50,9 @@ class BallQueue:
             matching_ball.update(
                 center_point, time, self.throw_speed_threshold, self.min_flight_frames
             )
-            if ((matching_ball not in self.down_balls) and matching_ball.in_area(self.priority_area)):
+            if matching_ball in self.down_balls:
+                continue
+            if matching_ball.hit_index != -1 and matching_ball.in_hit_area(self.priority_area):
                 priority_area_balls.append((matching_ball, self.score(matching_ball)))
             else:
                 updated_balls.append((matching_ball, self.score(matching_ball)))
@@ -62,13 +63,17 @@ class BallQueue:
             self.missed_frames[ball] = self.missed_frames.get(ball, 0) + 1
             if self.missed_frames[ball] <= self.max_missed_frames:
                 ball.predict(time)
-                if ball not in self.down_balls and ball.in_area(self.priority_area):
+                if (ball,_) in self.down_balls:
+                    continue
+                if ball.in_area(self.priority_area):
                     priority_area_balls.append((ball, self.score(ball)))
                 else:
                     updated_balls.append((ball, self.score(ball)))
             else:
                 print(f"REMOVED BALL {ball.id}: LOST TRACK")
                 self.missed_frames.pop(ball, None)
+                if (ball,_) in self.down_balls:
+                    self.down_balls.remove((ball,_))
 
         filtered_balls = []
         filtered_down_balls = []
@@ -77,10 +82,14 @@ class BallQueue:
                 print(f"REMOVED BALL {ball.id}: OUT OF RANGE")
                 self.missed_frames.pop(ball, None)
             else:
-                if ball in self.down_balls:
-                    filtered_down_balls.append((ball,p))
-                else:
-                    filtered_balls.append((ball, p))
+                filtered_balls.append((ball, p))
+
+        for ball,p in self.down_balls:
+            if not ball.in_area(self.area):
+                print(f"REMOVED BALL {ball.id}: OUT OF RANGE")
+                self.missed_frames.pop(ball, None)
+            else:
+                filtered_down_balls.append((ball, p))
 
         sorted_balls = sorted(filtered_balls, key=lambda x: x[1])
         sorted_priority_balls = sorted(priority_area_balls, key=lambda x: x[1])
@@ -131,7 +140,10 @@ class BallQueue:
                 element = (match_ball,priority)
         return element
 
-    def down_ball(self,element):
+    def down_ball(self,ball):
+        element = self.find_ball(ball)
+        if not element:
+            return
         res = self.remove(element)
         if res:
             self.down_balls.append(element)

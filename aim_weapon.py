@@ -8,16 +8,23 @@ import capture
 import triangulate
 import calibrate
 from Stereo_Camera import StereoCamera
+from trajectory import solve_elevation_angle
 
 
 # MIN_RAD_ROT = (np.pi*0)/100
 # MAX_RAD_ROT = (np.pi*45)/100
 ZERO_TOP = 20
 G = 980
-<<<<<<< HEAD
 TRANSLATION_VEC = [-10, -5, 10]
-THETA_ratio = 2.25
-PHI_ration = 2
+START_THETA = 0
+START_PHI = 0
+BOT_RATIO = 2.25
+TOP_RATIO = 2
+ACCELARAION = 3000
+MAX_SPEED = 3000
+SHOOT_DELAY = 0.12
+SHOOT_SPEED = 1700
+T_M = 0.2
 
 def calc_rotation(point,shoot_speed, translation_vec: np.ndarray):
     curr = np.asarray(point, dtype=np.float64) + translation_vec
@@ -25,7 +32,7 @@ def calc_rotation(point,shoot_speed, translation_vec: np.ndarray):
     lat = float(np.arctan2(curr[0], curr[2]))
     return lat, pitch
 
-def calc_rotation_nb(point,shhot_speed,translation_vec: np.ndarray):
+def calc_rotation_nb(point,shoot_speed,translation_vec: np.ndarray):
     dx,dy,dz = np.asarray(point, dtype=np.float64) + translation_vec
     pitch = np.atan2(dy,np.hypot(dx, dz))
     lat = float(np.arctan2(dx, dz))
@@ -51,7 +58,7 @@ class WeaponController:
         baudrate=115200,
         translation_vec: np.ndarray = TRANSLATION_VEC,
         dry_run=False,
-        shoot_speed=1000,
+        shoot_speed=1700,
     ):
         self.translation_vec = np.asarray(translation_vec, dtype=np.float64)
         self.dry_run = dry_run
@@ -60,7 +67,6 @@ class WeaponController:
             port, baudrate, timeout=0.01)
 
     def send_tick_command(self, dir1, theta, dir2, phi, power_rifle=0):
-        print("weirdly here")
         cmd = (
             f"{dir1};{int(round(theta)):03d};"
             f"{dir2};{int(round(phi)):03d};{power_rifle}"
@@ -77,27 +83,40 @@ class WeaponController:
         phi_steps = ((phi_rad * 100.0) / np.pi)*TOP_RATIO
         dir_p = 1 if phi_steps < 0 else 0
         #translete the gear ratio
-        theta_steps = THETA_ratio*theta_steps
-        phi_steps = PHI_ration*phi_steps
+        theta_steps = BOT_RATIO*theta_steps
+        phi_steps = TOP_RATIO*phi_steps
         self.send_tick_command(dir_t, abs(theta_steps),
                                dir_p, abs(phi_steps), to_shoot)
 
     def aim_at_point(self, point3d, to_shoot=0):
-<<<<<<< HEAD
-        theta, phi = calc_rotation(point3d, self.shoot_speed,self.translation_vec)
-        print(f"{theta=}, {phi=}")
-        self.send_angles(theta, phi, to_shoot=to_shoot)
-=======
         theta, phi = calc_rotation_nb(point3d, self.shoot_speed,self.translation_vec)
-        print(f"theta: {np.rad2deg(theta)}, phi = {np.rad2deg(phi)}")
+        # print(f"theta: {np.rad2deg(theta)}, phi = {np.rad2deg(phi)}")
         self.send_angles(-(theta-START_THETA), (phi-START_PHI), to_shoot=to_shoot)
->>>>>>> 7f170f566557f9125cd924bd15394905f4b2170d
 
     def reset_position(self):
         self.send_tick_command(0, 0, 0, 0, 0)
 
     def close(self):
         self.ser.close()
+
+    def calc_rotation_time(self,point):
+        lat,pitch = calc_rotation_nb(point,self.shoot_speed,self.translation_vec)
+        theta_steps = ((lat * 100.0) / np.pi)*BOT_RATIO
+        phi_steps = ((pitch * 100.0) / np.pi)*TOP_RATIO
+        lat_time = calc_time_rotation(theta_steps,ACCELARAION,MAX_SPEED)
+        pitch_time = calc_time_rotation(phi_steps,ACCELARAION,MAX_SPEED)
+        return max(lat_time,pitch_time)
+
+    def calc_fly_time(self,point):
+        lat,pitch = calc_rotation_nb(point,self.shoot_speed,self.translation_vec)
+        x,y,z = point + self.translation_vec
+        return np.hypot(x,z)/(self.shoot_speed*np.cos(pitch))
+
+    def calc_aim_time(self,point):
+        # return SHOOT_DELAY+self.calc_rotation_time(point)+self.fly_time(point)
+        return 0.5
+
+
 
 
 def point_capture(event, x, y, flags, param):

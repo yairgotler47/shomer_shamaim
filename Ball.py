@@ -1,9 +1,7 @@
 import numpy as np
 import trajectory
 
-T_M = 0.2
-SHOOT_SPEED = 100000
-
+from aim_weapon import SHOOT_SPEED,T_M
 
 class Ball:
     counter = 0
@@ -88,7 +86,14 @@ class Ball:
         return float(np.linalg.norm(pos - pred_pos))
 
     def in_area(self, area):
-        for i in range(3):
-            if self.state[i] < area[i][0] or self.state[i] > area[i][1]:
-                return False
-        return True
+        return point_in_area(self.state[:3],area)
+
+    def in_hit_area(self,area):
+        point = self.future_points[self.hit_index]
+        return point_in_area(point,area)
+
+def point_in_area(point,area):
+    for i in range(3):
+        if point[i] < area[i][0] or point[i] > area[i][1]:
+            return False
+    return True

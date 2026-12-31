@@ -129,8 +129,6 @@ def find_all_matches(
             x_diff = left_rect[l, 0] - right_rect[r, 0]
             y_diff = abs(left_rect[l, 1] - right_rect[r, 1])
             y_diff_raw = abs(left_detections[l].y-right_detections[r].y)
-            print(f"raw y: {y_diff_raw}")
-            print(f"rectified: {y_diff}")
             radius_diff = abs(
                 left_detections[l].radius - right_detections[r].radius)
 
@@ -207,13 +205,6 @@ def find_balls(frames, detectors, records, triangulator, record_frames=False):
 
     left_dets, left_mid, mid_time, left_thresh = left_result
     right_dets, right_mid, _, right_thresh = right_result
-
-    if record_frames:
-        left_records, right_records, left_times, right_times = records
-        left_records.append(left_thresh)
-        right_records.append(right_thresh)
-        right_times.append(mid_time)
-        left_times.append(mid_time)
 
     if not left_dets or not right_dets:
         return None

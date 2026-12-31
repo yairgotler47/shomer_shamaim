@@ -2,6 +2,7 @@ import os
 import cv2
 import numpy as np
 import json
+import time
 
 from FrameProvider import FrameProvider
 import calibrate
@@ -148,30 +149,21 @@ def main():
             cam.release()
         return
 
-<<<<<<< HEAD
-    cam = StereoCamera(left_idx=2, right_idx=1, width=640, height=480, fps=90)
-    # cam = TestVideo()
-    weapon = WeaponController(port="COM13", dry_run=True)
-=======
-    cam = StereoCamera(left_idx=0, right_idx=2, width=640, height=480, fps=90)
-    #cam = TestVideo("test_new_3_balls_01/left_frames", "test_new_3_balls_01/right_frames")
-    weapon = WeaponController(port=r"/dev/ttyACM0", dry_run=False)
->>>>>>> 7f170f566557f9125cd924bd15394905f4b2170d
+    # cam = StereoCamera(left_idx=0, right_idx=2, width=640, height=480, fps=90)
+    cam = TestVideo("test_new_3_balls_01/left_frames", "test_new_3_balls_01/right_frames")
+    weapon = WeaponController(port=r"COM5", dry_run=True)
     ball_queue = BallQueue(THROW_SPEED_THRESHOLD, MIN_FLIGHT_FRAMES, AREA, AREA)
-    target = TargetController(ball_queue,weapon,MAX_AIM_FRAMES)
+    target = TargetController(ball_queue,weapon)
 
     try:
-<<<<<<< HEAD
-        run_calibration(cam)
-=======
         # run_calibration(cam)
->>>>>>> 7f170f566557f9125cd924bd15394905f4b2170d
         mtx1, mtx2, dist1, dist2, r, t = calibrate.get_params()
         triangulator = StereoTriangulator(mtx1, mtx2, dist1, dist2, r, t)
         process_stereo_video(cam, triangulator, target, show_preview=False)
-
+    except Exception as e:
+        print(str(e))
     finally:
-        # target.draw_targets()
+        target.draw_targets()
         weapon.reset_position()
         cam.release()
 
