@@ -19,9 +19,9 @@ class MotionBallDetector:
         self,
         blur_ksize=(7, 7),
         diff_thresh=12,
-        min_area=120.0,
+        min_area=80.0,
         max_area=14000.0,
-        max_elongation=2.2,
+        max_elongation=1.8,
         ellipse_match_range=(0.74, 1.18),
     ):
         self.blur_ksize = blur_ksize
@@ -70,7 +70,7 @@ class MotionBallDetector:
             avg_radius = (axis1 + axis2) / 4.0
             if axis1 <= 0 or axis2 <= 0 or avg_radius < 8:
                 continue
-
+            
             elongation = max(axis1, axis2) / min(axis1, axis2)
             if elongation > self.max_elongation:
                 continue
@@ -83,46 +83,6 @@ class MotionBallDetector:
 
         return detections, gray_frame, timestamp_s, thresh
 
-    def assign_contours(self, contours):
-        contours_for_ball = []
-        for cnt in contours:
-            valid, center = check_contour(
-                cnt, self.max_elongation, self.min_area, self.max_area)
-            if not valid:
-                continue
-            flag = False
-            for i in range(len(contours_for_ball)):
-                if not contours_for_ball[i]:
-                    continue
-                temp_ellipse = cv2.fitEllipse(contours_for_ball[i][0])
-                temp_center = temp_ellipse[0]
-                print("dist: ", np.linalg.norm(
-                    np.asarray(center)-np.asarray(temp_center)))
-                if np.linalg.norm(np.asarray(center)-np.asarray(temp_center)) < 20:
-                    contours_for_ball[i].append(cnt)
-                    flag = True
-                    break
-            if not flag:
-                contours_for_ball.append([cnt])
-        return contours_for_ball
-
-    def find_best_detection(self, contours, time):
-        best_det = None
-        best_score = float("inf")
-        for item in contours:
-            area = cv2.contourArea(item)
-            ellipse = cv2.fitEllipse(item)
-            (cx, cy), (axis1, axis2), _ = ellipse
-
-            ideal_area = math.pi * axis1 * axis2 / 4.0
-            match_ratio = area / ideal_area
-            if self.min_match <= match_ratio <= self.max_match:
-                score = abs(1.0 - match_ratio)
-                if score < best_score:
-                    best_score = score
-                    avg_radius = (axis1 + axis2) / 4.0
-                    best_det = Detection(cx, cy, avg_radius, ellipse, time)
-        return best_det
 
     def find_best_detection(self,contours,time):
         best_det = None
@@ -168,6 +128,9 @@ def find_all_matches(
         for r in range(r_num):
             x_diff = left_rect[l, 0] - right_rect[r, 0]
             y_diff = abs(left_rect[l, 1] - right_rect[r, 1])
+            y_diff_raw = abs(left_detections[l].y-right_detections[r].y)
+            print(f"raw y: {y_diff_raw}")
+            print(f"rectified: {y_diff}")
             radius_diff = abs(
                 left_detections[l].radius - right_detections[r].radius)
 
@@ -224,12 +187,12 @@ def match_stereo_detections(left_detections, right_detections, triangulator):
 
     if not index_pairs:
         empty = np.empty((0, 2), dtype=np.float64)
-        return empty, empty
+        return None
 
     matched_l_rect = np.array([left_rect[l] for l, _ in index_pairs], dtype=np.float64)
     matched_r_rect = np.array([right_rect[r] for _, r in index_pairs], dtype=np.float64)
 
-    return matched_l_rect, matched_r_rect
+    return matched_l_rect, matched_r_rect,index_pairs
 
 
 def find_balls(frames, detectors, records, triangulator, record_frames=False):
@@ -242,45 +205,48 @@ def find_balls(frames, detectors, records, triangulator, record_frames=False):
     if not left_result or not right_result:
         return None
 
-    left_dets, left_mid, mid_time, _ = left_result
-    right_dets, right_mid, _, _ = right_result
+    left_dets, left_mid, mid_time, left_thresh = left_result
+    right_dets, right_mid, _, right_thresh = right_result
 
     if record_frames:
         left_records, right_records, left_times, right_times = records
-        left_records.append(draw_detections(left_mid, left_dets))
-        left_times.append(mid_time)
-        right_records.append(draw_detections(right_mid, right_dets))
+        left_records.append(left_thresh)
+        right_records.append(right_thresh)
         right_times.append(mid_time)
+        left_times.append(mid_time)
 
     if not left_dets or not right_dets:
         return None
 
-    matched_l_rect, matched_r_rect = match_stereo_detections(left_dets, right_dets, triangulator)
+    res = match_stereo_detections(left_dets, right_dets, triangulator)
+    if not res:
+        return []
+    matched_l_rect, matched_r_rect, index_pairs = res
     points_3d = triangulator.triangulate_matched_points(matched_l_rect, matched_r_rect)
 
+
+    if record_frames:
+                left_records, right_records, left_times, right_times = records
+                # left_const = construct_sorted_detections(left_dets,matched_l_rect,[l for l,_ in index_pairs])
+                # right_const = construct_sorted_detections(right_dets,matched_r_rect,[r for _,r in index_pairs])
+                left_records.append(draw_detections(left_mid, left_dets))
+                left_times.append(mid_time)
+                right_records.append(draw_detections(right_mid, right_dets))
+                right_times.append(mid_time)
     return list(points_3d)
 
 
 def draw_detections(gray_img, dets):
     vis = cv2.cvtColor(gray_img, cv2.COLOR_GRAY2BGR)
-    for det in dets:
-        if det is not None:
-            cv2.ellipse(vis, det.ellipse, (0, 255, 0), 2)
-            cv2.circle(vis, (int(det.x), int(det.y)), 4, (0, 0, 255), -1)
+    for i in range(len(dets)):
+        if dets[i] is not None:
+            i_color = 255*((i+1)/len(dets))
+            cv2.ellipse(vis, dets[i].ellipse, (i_color, 0, 0), 2)
+            cv2.circle(vis, (int(dets[i].x), int(dets[i].y)), 4, (0, 0, 255), -1)
     return vis
 
-
-def check_contour(cnt, max_elongation, min_area, max_area):
-    area = cv2.contourArea(cnt)
-    if len(cnt) < 5 or not (min_area <= area <= max_area):
-        return False, None
-
-    ellipse = cv2.fitEllipse(cnt)
-    (cx, cy), (axis1, axis2), _ = ellipse
-    if axis1 <= 0 or axis2 <= 0 or (axis1+axis2)/4 < 15:
-        return False, (cx, cy)
-
-    elongation = max(axis1, axis2) / min(axis1, axis2)
-    if elongation > max_elongation:
-        return False, None
-    return True, (cx, cy)
+def construct_sorted_detections(dets,rect_matched_dets,indexes):
+    constructed = []
+    for i in range(len(indexes)):
+        constructed.append(dets[indexes[i]])
+    return constructed

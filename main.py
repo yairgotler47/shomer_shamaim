@@ -19,8 +19,6 @@ import trajectory
 CAL_IMAGE_NUM = 15
 THROW_SPEED_THRESHOLD = 170.0  # cm/s
 MIN_FLIGHT_FRAMES = 10
-T_M = 0.5
-SHOOT_SPEED = 1000
 MAX_FRAMES = 500
 MAX_AIM_FRAMES = 10
 AREA=[[-150,150],[-200,200],[0,300]]
@@ -46,6 +44,15 @@ def save_as_images(images, timestamps, folder="saved_frames", img_name=""):
     print(f"Saved {len(images)} images to {folder}")
 
 def record_stereo_video(cam: StereoCamera, num_frames=500):
+    back_frames = cam.read_frames()
+    if back_frames is None:
+        print("Failed to read initial stereo frames.")
+        return
+
+    left_back, right_back, _ = back_frames
+    cv2.imshow("Stereo Preview", np.hstack((left_back, right_back)))
+    cv2.waitKey(0)
+    cv2.destroyWindow("Stereo Preview")
     left_frames, right_frames, timestamps = [], [], []
 
     for _ in range(num_frames):
@@ -136,24 +143,36 @@ def main():
     if RECORD_MODE:
         cam = StereoCamera(left_idx=0, right_idx=2, width=640, height=480, fps=90)
         try:
-            record_stereo_video(cam, num_frames=500)
+            record_stereo_video(cam, num_frames=300)
         finally:
             cam.release()
         return
 
+<<<<<<< HEAD
     cam = StereoCamera(left_idx=2, right_idx=1, width=640, height=480, fps=90)
     # cam = TestVideo()
     weapon = WeaponController(port="COM13", dry_run=True)
+=======
+    cam = StereoCamera(left_idx=0, right_idx=2, width=640, height=480, fps=90)
+    #cam = TestVideo("test_new_3_balls_01/left_frames", "test_new_3_balls_01/right_frames")
+    weapon = WeaponController(port=r"/dev/ttyACM0", dry_run=False)
+>>>>>>> 7f170f566557f9125cd924bd15394905f4b2170d
     ball_queue = BallQueue(THROW_SPEED_THRESHOLD, MIN_FLIGHT_FRAMES, AREA, AREA)
     target = TargetController(ball_queue,weapon,MAX_AIM_FRAMES)
 
     try:
+<<<<<<< HEAD
         run_calibration(cam)
+=======
+        # run_calibration(cam)
+>>>>>>> 7f170f566557f9125cd924bd15394905f4b2170d
         mtx1, mtx2, dist1, dist2, r, t = calibrate.get_params()
         triangulator = StereoTriangulator(mtx1, mtx2, dist1, dist2, r, t)
         process_stereo_video(cam, triangulator, target, show_preview=False)
 
     finally:
+        # target.draw_targets()
+        weapon.reset_position()
         cam.release()
 
 

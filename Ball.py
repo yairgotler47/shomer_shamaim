@@ -1,8 +1,8 @@
 import numpy as np
 import trajectory
 
-T_M = 0.5
-SHOOT_SPEED = 1000
+T_M = 0.2
+SHOOT_SPEED = 100000
 
 
 class Ball:
@@ -12,7 +12,7 @@ class Ball:
         pos = np.asarray(center, dtype=np.float64)
         self.center_points = [pos]
         self.future_points = []
-
+    
         self.last_pos = pos
         self.last_time = timestamp
 

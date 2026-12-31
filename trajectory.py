@@ -129,6 +129,10 @@ def choose_hit_index(future_points, tm, v, dt, translation_vec=(0.0, 0.0, 0.0)):
     for i in range(max(1, k), len(future_points)):
         px, py, pz = future_points[i]
         dx, dy, dz = px + tx, py + ty, pz + tz
+<<<<<<< HEAD
+=======
+        
+>>>>>>> 7f170f566557f9125cd924bd15394905f4b2170d
 
         lat = solve_elevation_angle(dx, dy, dz, v)
         if lat is None:
@@ -136,7 +140,11 @@ def choose_hit_index(future_points, tm, v, dt, translation_vec=(0.0, 0.0, 0.0)):
 
         r_horiz = np.hypot(dx, dz)
         tf = r_horiz / (v * np.cos(lat))
+<<<<<<< HEAD
 
+=======
+        print(f"i: {i}")
+>>>>>>> 7f170f566557f9125cd924bd15394905f4b2170d
         if tm + buffer + tf <= dt * i:
             return i
     return -1
