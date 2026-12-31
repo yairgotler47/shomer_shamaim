@@ -1,3 +1,4 @@
+from detector import draw_detections
 class TargetController:
     def __init__(self,ball_queue,weapon,max_aim_frames):
         self.ball_queue = ball_queue
@@ -42,6 +43,12 @@ class TargetController:
     def aim_target(self):
         self.weapon.aim_at_point(
                         self.target.future_points[self.target.hit_index], to_shoot=0)
+        print("confused")
 
     def draw_targets(self,records):
-        pass
+        left_record , right_record = records
+        for ball, _ in self.ball_queue.balls:
+            if ball == self.target:
+                continue
+            left_record = draw_detections(left_record,[ball.left_detection])
+            right_record = draw_detections(right_record,[ball.right_detection])

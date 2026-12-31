@@ -141,14 +141,14 @@ def main():
             cam.release()
         return
 
-    # cam = StereoCamera(left_idx=0, right_idx=2, width=640, height=480, fps=90)
-    cam = TestVideo()
+    cam = StereoCamera(left_idx=2, right_idx=1, width=640, height=480, fps=90)
+    # cam = TestVideo()
     weapon = WeaponController(port="COM13", dry_run=True)
     ball_queue = BallQueue(THROW_SPEED_THRESHOLD, MIN_FLIGHT_FRAMES, AREA, AREA)
     target = TargetController(ball_queue,weapon,MAX_AIM_FRAMES)
 
     try:
-        #run_calibration(cam)
+        run_calibration(cam)
         mtx1, mtx2, dist1, dist2, r, t = calibrate.get_params()
         triangulator = StereoTriangulator(mtx1, mtx2, dist1, dist2, r, t)
         process_stereo_video(cam, triangulator, target, show_preview=False)

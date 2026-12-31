@@ -15,6 +15,8 @@ from Stereo_Camera import StereoCamera
 ZERO_TOP = 20
 G = 980
 TRANSLATION_VEC = [-10, -5, 10]
+THETA_ratio = 2.25
+PHI_ration = 2
 
 def calc_rotation(point,shoot_speed, translation_vec: np.ndarray):
     curr = np.asarray(point, dtype=np.float64) + translation_vec
@@ -55,11 +57,15 @@ class WeaponController:
         dir_t = 1 if theta_steps < 0 else 0
         phi_steps = (phi_rad * 100.0) / np.pi - ZERO_TOP
         dir_p = 1 if phi_steps < 0 else 0
+        #translete the gear ratio
+        theta_steps = THETA_ratio*theta_steps
+        phi_steps = PHI_ration*phi_steps
         self.send_tick_command(dir_t, abs(theta_steps),
                                dir_p, abs(phi_steps), to_shoot)
 
     def aim_at_point(self, point3d, to_shoot=0):
         theta, phi = calc_rotation(point3d, self.shoot_speed,self.translation_vec)
+        print(f"{theta=}, {phi=}")
         self.send_angles(theta, phi, to_shoot=to_shoot)
 
     def reset_position(self):

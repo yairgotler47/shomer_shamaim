@@ -30,14 +30,9 @@ class MotionBallDetector:
         self.max_area = max_area
         self.max_elongation = max_elongation
         self.min_match, self.max_match = ellipse_match_range
-<<<<<<< HEAD
-        self.kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
-        self.buffer = deque(maxlen=3)
-=======
 
         self.kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
         self.buffer = deque(maxlen=11)
->>>>>>> 4bf9dde600119b9374485398c440ff75028bc13c
 
     def update(self, gray_frame, timestamp_s):
         blurred = cv2.GaussianBlur(gray_frame, self.blur_ksize, 0)

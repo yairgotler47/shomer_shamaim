@@ -5,9 +5,9 @@ import numpy as np
 from FrameProvider import FrameProvider
 
 class StereoCamera(FrameProvider):
-    def __init__(self, left_idx=1, right_idx=2, width=1920, height=1080, fps=90, exposure=70, num_frames = 500):
-        self.cap_left = cv2.VideoCapture(left_idx, cv2.CAP_V4L2)
-        self.cap_right = cv2.VideoCapture(right_idx, cv2.CAP_V4L2)
+    def __init__(self, left_idx=2, right_idx=0, width=1920, height=1080, fps=90, exposure=None, num_frames = 500):
+        self.cap_left = cv2.VideoCapture(left_idx)
+        self.cap_right = cv2.VideoCapture(right_idx)
         self.num_frames = num_frames
         self.frame_counter = 0
         for cap in (self.cap_left, self.cap_right):
@@ -15,9 +15,9 @@ class StereoCamera(FrameProvider):
             cap.set(cv2.CAP_PROP_FRAME_WIDTH, width)
             cap.set(cv2.CAP_PROP_FRAME_HEIGHT, height)
             cap.set(cv2.CAP_PROP_FPS, fps)
-            if exposure is not None:
-                cap.set(cv2.CAP_PROP_AUTO_EXPOSURE, 1)
-                cap.set(cv2.CAP_PROP_EXPOSURE, exposure) # exposure time = 1/10,000 * exposure
+            # if exposure is not None:
+            #     cap.set(cv2.CAP_PROP_AUTO_EXPOSURE, 1)
+            #     cap.set(cv2.CAP_PROP_EXPOSURE, exposure) # exposure time = 1/10,000 * exposure
 
         if not (self.cap_left.isOpened() and self.cap_right.isOpened()):
             self.release()
