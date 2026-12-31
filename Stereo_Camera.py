@@ -5,7 +5,7 @@ import numpy as np
 from FrameProvider import FrameProvider
 
 class StereoCamera(FrameProvider):
-    def __init__(self, left_idx=1, right_idx=2, width=1920, height=1080, fps=90, exposure=70, num_frames = 500):
+    def __init__(self, left_idx=1, right_idx=2, width=1920, height=1080, fps=90, exposure=100, num_frames = 500):
         self.cap_left = cv2.VideoCapture(left_idx, cv2.CAP_V4L2)
         self.cap_right = cv2.VideoCapture(right_idx, cv2.CAP_V4L2)
         self.num_frames = num_frames

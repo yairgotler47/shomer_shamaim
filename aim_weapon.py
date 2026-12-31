@@ -7,6 +7,7 @@ import math
 import capture
 import triangulate
 import calibrate
+from trajectory import solve_elevation_angle
 from Stereo_Camera import StereoCamera
 
 
@@ -14,15 +15,35 @@ from Stereo_Camera import StereoCamera
 # MAX_RAD_ROT = (np.pi*45)/100
 ZERO_TOP = 20
 G = 980
-TRANSLATION_VEC = [-10, -5, 10]
+START_THETA = 2*np.pi/180
+START_PHI = 10*np.pi/180
+TRANSLATION_VEC = [-20.05,29.9,-15.7]
+BOT_RATIO = 2.125
+TOP_RATIO = 2
 
 def calc_rotation(point,shoot_speed, translation_vec: np.ndarray):
     curr = np.asarray(point, dtype=np.float64) + translation_vec
-    possible_lats = [np.arctan(lat) for lat in np.roots([np.sqrt(point[0]**2+point[2]**2),(point[1]+(G/(2*(shoot_speed**2))*(point[0]**2+point[2]**2)))*(-1),np.sqrt(point[0]**2+point[2]**2),(-1)*point[1]])]
-
-    lat = possible_lats[0]
-    pitch = float(np.arctan2(curr[1], np.hypot(curr[2], curr[0])))
+    pitch = solve_elevation_angle(curr[0],curr[1],curr[2],shoot_speed)
+    lat = float(np.arctan2(curr[0], curr[2]))
     return lat, pitch
+
+def calc_rotation_nb(point,shhot_speed,translation_vec: np.ndarray):
+    dx,dy,dz = np.asarray(point, dtype=np.float64) + translation_vec
+    pitch = np.atan2(dy,np.hypot(dx, dz))
+    lat = float(np.arctan2(dx, dz))
+    return lat,pitch
+
+def calc_time_rotation(steps,accelaration,max_speed):
+    t1 = max_speed/accelaration
+    dx1 = 0.5*t1*(accelaration**2)
+
+    if dx1 < 0.5*steps:
+        left_steps = steps - 2*dx1
+        t2 = left_steps/max_speed
+        return t2+t1
+
+    t2 = steps/(accelaration**2)
+    return 2*t2
 
 
 class WeaponController:
@@ -41,26 +62,29 @@ class WeaponController:
             port, baudrate, timeout=0.01)
 
     def send_tick_command(self, dir1, theta, dir2, phi, power_rifle=0):
+        print("weirdly here")
         cmd = (
             f"{dir1};{int(round(theta)):03d};"
             f"{dir2};{int(round(phi)):03d};{power_rifle}"
         )
+        print(f"command: {cmd}")
         if self.dry_run:
             # print(f"dry run: {cmd}")
             return
         self.ser.write(cmd.encode())
 
     def send_angles(self, theta_rad, phi_rad, to_shoot=0):
-        theta_steps = (theta_rad * 100.0) / np.pi
+        theta_steps = ((theta_rad * 100.0) / np.pi)*BOT_RATIO
         dir_t = 1 if theta_steps < 0 else 0
-        phi_steps = (phi_rad * 100.0) / np.pi - ZERO_TOP
+        phi_steps = ((phi_rad * 100.0) / np.pi)*TOP_RATIO
         dir_p = 1 if phi_steps < 0 else 0
         self.send_tick_command(dir_t, abs(theta_steps),
                                dir_p, abs(phi_steps), to_shoot)
 
     def aim_at_point(self, point3d, to_shoot=0):
-        theta, phi = calc_rotation(point3d, self.shoot_speed,self.translation_vec)
-        self.send_angles(theta, phi, to_shoot=to_shoot)
+        theta, phi = calc_rotation_nb(point3d, self.shoot_speed,self.translation_vec)
+        print(f"theta: {np.rad2deg(theta)}, phi = {np.rad2deg(phi)}")
+        self.send_angles(-(theta-START_THETA), (phi-START_PHI), to_shoot=to_shoot)
 
     def reset_position(self):
         self.send_tick_command(0, 0, 0, 0, 0)
@@ -133,17 +157,29 @@ def get_trans(cam_l, cam_r, mtx1, mtx2, dist1, dist2, R, T):
     return [black[0] - red[0], black[1] - red[1], black[2] - red[2]]
 
 
-def main():
+def main(): 
     cam = StereoCamera(left_idx=0, right_idx=2, width=640, height=480, fps=90)
     mtx1, mtx2, dist1, dist2, r, t = calibrate.get_params()
     triangulator = triangulate.StereoTriangulator(mtx1, mtx2, dist1, dist2, r, t)
-    while True:
-        frames = cam.read_frames()
-        left_back, right_back, _ = frames
-        p_left = pick_point_with_mouse(left_back)
-        p_right = pick_point_with_mouse(right_back)
+    weapon = WeaponController(port=r"/dev/ttyACM1", dry_run=False)
+    try:
+        while True:
+            frames = cam.read_frames()
+            left_back, right_back, _ = frames
+            
+            p_left = triangulator.rectify_points(pick_point_with_mouse(left_back), is_left=True)
+            p_right = triangulator.rectify_points(pick_point_with_mouse(right_back), is_left=False)
+            points = triangulator.triangulate_matched_points(np.asarray(p_left), np.asarray(p_right))
+            p = np.asarray(points[0])
+            weapon.aim_at_point(points[0])
+            input()
+            weapon.reset_position()
+        # input()
+        # weapon.reset_position()
 
-        print(triangulator.triangulate_point(p_left, p_right))
+    except:
+        weapon.reset_position()
+        
 
 
 

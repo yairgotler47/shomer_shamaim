@@ -91,52 +91,53 @@ def show_3d_graph(points3d_1, points3d_2):
     plt.show()
 
 
-def choose_hit_index(future_points,tm,v,dt):
-    buffer = 0
-    k=0
-    while dt*k <= tm + buffer:
-        k+=1
-    for i in range(k,len(future_points)):
-        point = future_points[i]
-        possible_lats = [np.arctan(lat) for lat in np.roots([np.sqrt(point[0]**2+point[2]**2),(point[1]+(GRAVITY_CM_S2/(2*(v**2))*(point[0]**2+point[2]**2)))*(-1),np.sqrt(point[0]**2+point[2]**2),(-1)*point[1]])]
-        lat = possible_lats[0]
-        tf = np.sqrt(point[2]**2+point[1]**2)/(v*np.cos(lat))
-        if tm + buffer + tf < dt*i:
-            return i
-    return -1
-
-
-# def solve_elevation_angle(dx, dy, dz, v, g=GRAVITY_CM_S2):
-#     r_horiz = np.hypot(dx, dz)
-
-#     k = (g * (r_horiz ** 2)) / (2.0 * (v ** 2))
-#     coeffs = [k, -r_horiz, dy + k]
-#     roots = np.roots(coeffs)
-
-#     real_roots = [float(r) for r in roots if np.isreal(r)]
-#     if not real_roots:
-#         return None
-
-#     tan_theta = min(real_roots)
-#     return float(np.arctan(tan_theta))
-
-
-# def choose_hit_index(future_points, tm, v, dt, translation_vec=(0.0, 0.0, 0.0)):
-#     buffer = 0.0
-#     k = int(np.ceil((tm + buffer) / dt))
-#     tx, ty, tz = translation_vec
-
-#     for i in range(max(1, k), len(future_points)):
-#         px, py, pz = future_points[i]
-#         dx, dy, dz = px + tx, py + ty, pz + tz
-
-#         lat = solve_elevation_angle(dx, dy, dz, v)
-#         if lat is None:
-#             continue
-
-#         r_horiz = np.hypot(dx, dz)
-#         tf = r_horiz / (v * np.cos(lat))
-
-#         if tm + buffer + tf <= dt * i:
+# def choose_hit_index(future_points,tm,v,dt):
+#     buffer = 0
+#     k=0
+#     while dt*k <= tm + buffer:
+#         k+=1
+#     for i in range(k,len(future_points)):
+#         point = future_points[i]
+#         possible_lats = [np.arctan(lat) for lat in np.roots([np.sqrt(point[0]**2+point[2]**2),(point[1]+(GRAVITY_CM_S2/(2*(v**2))*(point[0]**2+point[2]**2)))*(-1),np.sqrt(point[0]**2+point[2]**2),(-1)*point[1]])]
+#         lat = possible_lats[0]
+#         tf = np.sqrt(point[2]**2+point[1]**2)/(v*np.cos(lat))
+#         if tm + buffer + tf < dt*i:
 #             return i
 #     return -1
+
+
+def solve_elevation_angle(dx, dy, dz, v, g=GRAVITY_CM_S2):
+    r_horiz = np.hypot(dx, dz)
+
+    k = (g * (r_horiz ** 2)) / (2.0 * (v ** 2))
+    coeffs = [k, -r_horiz, dy + k]
+    roots = np.roots(coeffs)
+
+    real_roots = [float(r) for r in roots if np.isreal(r)]
+    if not real_roots:
+        return None
+
+    tan_theta = min(real_roots)
+    return float(np.arctan(tan_theta))
+
+
+def choose_hit_index(future_points, tm, v, dt, translation_vec=(0.0, 0.0, 0.0)):
+    buffer = 0.0
+    k = int(np.ceil((tm + buffer) / dt))
+    tx, ty, tz = translation_vec
+
+    for i in range(max(1, k), len(future_points)):
+        px, py, pz = future_points[i]
+        dx, dy, dz = px + tx, py + ty, pz + tz
+        
+
+        lat = solve_elevation_angle(dx, dy, dz, v)
+        if lat is None:
+            continue
+
+        r_horiz = np.hypot(dx, dz)
+        tf = r_horiz / (v * np.cos(lat))
+        print(f"i: {i}")
+        if tm + buffer + tf <= dt * i:
+            return i
+    return -1
